@@ -100,6 +100,7 @@ jobs:
 
       - name: Migratiebundle maken
         run: |
+          dotnet restore backend/backend_portfolio/backend_portfolio.csproj
           dotnet tool install --global dotnet-ef --version "10.*"
           dotnet ef migrations bundle \
             --project backend/backend_portfolio/backend_portfolio.csproj \
