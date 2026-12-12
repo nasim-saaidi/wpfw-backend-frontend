@@ -8,7 +8,7 @@ using main.db;
 using Models.user;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Configuration;
-
+using System.Text.Json;
 
 
 
@@ -17,8 +17,11 @@ namespace TestAPI.Tests;
 
 public class ApiFactory : WebApplicationFactory<Program>
 {
+
+    public ApiFactory() => ClientOptions.BaseAddress = new Uri("https://localhost");
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+
         builder.UseEnvironment("Testing");
         builder.ConfigureAppConfiguration((context, config) =>
 {  
@@ -42,7 +45,12 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     public async Task<HttpClient> MaakClientAsync(string? rol = null)
     {
+
+        
         var client = CreateClient();
+
+        
+
         if (rol is null)
         {
             return client;
@@ -71,6 +79,9 @@ public class ApiFactory : WebApplicationFactory<Program>
 
 
         await client.PostAsJsonAsync("/UserManager/Login", userobj);
+        var csrf = await client.GetFromJsonAsync<JsonElement>("/UserManager/csrf");
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", csrf.GetProperty("token").GetString());
+
         return client;
     }
 

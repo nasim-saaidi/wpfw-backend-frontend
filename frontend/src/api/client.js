@@ -14,6 +14,12 @@ export async function apiRequest(path, { body, ...options } = {}) {
         headers["Content-Type"] = "application/json";
     }
 
+    const method = (options.method ?? "GET").toUpperCase();
+    if (method !== "GET" && method !== "HEAD") {
+        const csrf = await fetch("/api/UserManager/csrf", { credentials: "include" });
+        headers["X-CSRF-TOKEN"] = (await csrf.json()).token;
+    }
+
     const request = {
         ...options,
         credentials: "include",
@@ -23,8 +29,8 @@ export async function apiRequest(path, { body, ...options } = {}) {
     if (body !== undefined) {
         request.body = JSON.stringify(body);
     }
-  const result = await fetch(`/api${path}`, request);
-    
+    const result = await fetch(`/api${path}`, request);
+
     if (!result.ok) {
         const details = await result.json().catch(() => ({}));
         const messages = {
@@ -38,6 +44,6 @@ export async function apiRequest(path, { body, ...options } = {}) {
         const message = details.message ?? messages[result.status] ?? `HTTP ${result.status}`;
         throw new ApiError(message, result.status, details.errors);
     }
-     const text = await result.text();
+    const text = await result.text();
     return text ? JSON.parse(text) : null;
 }

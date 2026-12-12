@@ -6,6 +6,7 @@ using Models.user;
 using data.DbSeeder;
 using data.Policies;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Antiforgery;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,12 +41,22 @@ builder.Services.ConfigureApplicationCookie(options =>
 
     options.ExpireTimeSpan = TimeSpan.FromHours(2);
     options.SlidingExpiration = true;
-    
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+
+
+
     options.Events.OnSigningIn = context =>
     {
         context.Principal?.Identities.First().AddClaim(new Claim("policy_version", policyVersion));
         return Task.CompletedTask;
     };
+});
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
 });
 
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
@@ -61,12 +72,13 @@ builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 
     if (roleInCookie != roleInDatabase ||
         (policyInCookie != policyVersion))
-        {
+    {
         Console.WriteLine("logged out, because " + policyInCookie + "is in cookie, in policyversion is " + policyVersion);
         context.NewPrincipal = null;
-    } else
+    }
+    else
     {
-    Console.WriteLine("success, because " + policyInCookie + "is in cookie, in policyversion is " + policyVersion);
+        Console.WriteLine("success, because " + policyInCookie + "is in cookie, in policyversion is " + policyVersion);
     }
 
     context.NewPrincipal?.Identities.First().AddClaim(new Claim("policy_version", policyVersion));
@@ -77,7 +89,10 @@ builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 
 
 
-builder.Configuration.AddUserSecrets<Program>(optional: true);
+if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Configuration.AddUserSecrets<Program>(optional: true);
+}
 
 
 var connectionString = builder.Environment.IsEnvironment("Testing")
@@ -94,11 +109,33 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 
 app.UseAuthorization();
+
+
+app.Use(async (context, next) =>
+{
+    var schrijft = !HttpMethods.IsGet(context.Request.Method)
+                && !HttpMethods.IsHead(context.Request.Method)
+                && !HttpMethods.IsOptions(context.Request.Method);
+
+    if (schrijft && context.User.Identity?.IsAuthenticated == true)
+    {
+        var antiforgery = context.RequestServices.GetRequiredService<IAntiforgery>();
+        if (!await antiforgery.IsRequestValidAsync(context))
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(new { message = "Ongeldig CSRF-token. Ververs de pagina." });
+            return;
+        }
+    }
+    await next();
+});
+
+
 if (!app.Environment.IsEnvironment("Testing"))
 {
     await DbSeeder.SeedAsync(app.Services);
 }
-    
+
 
 if (app.Environment.IsDevelopment())
 {

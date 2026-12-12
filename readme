@@ -96,41 +96,11 @@ run deze update:
 dotnet ef database update --connection "Host=localhost;Port=5432;Database=PortDB_Test;Username=postgres;Password=JOUW_WACHTWOORD"
 
 
-daarnaast moet je in de register 3 nieuwe accounts aanmaken, voer dit in:
+### Testrollen
 
-{
-  "email": "admin@wpfw.com",
-  "password": "Admin123!"
-}
-
-en dit
-
-{
-"email": "Editor@wpfw.com",
-"password" : "Editor123!"
-}
-
-en
-
-{
-"email": "Guest@wpfw.com",
-"password": "Guest123!"
-}
-
-
-voer daarna deze command uit in pgadmin
-
-UPDATE "AspNetUserRoles"
-SET "RoleId" = (SELECT "Id" FROM "AspNetRoles" WHERE "Name" = 'Editor')
-WHERE "UserId" = (SELECT "Id" FROM "AspNetUsers" WHERE "Email" = 'Editor@wpfw.com');
-
-UPDATE "AspNetUserRoles"
-SET "RoleId" = (SELECT "Id" FROM "AspNetRoles" WHERE "Name" = 'Admin')
-WHERE "UserId" = (SELECT "Id" FROM "AspNetUsers" WHERE "Email" = 'admin@wpfw.com');
-
-nu heb je een admin, editor en gast account
-
-om de tests uit te voeren, gebruik deze commando:
+De applicatie ondersteunt de rollen Admin, Editor en Gast.
+Voor lokale tests kunnen testaccounts worden aangemaakt.
+Gebruik hiervoor eigen wachtwoorden en publiceer deze nooit in de repository.
 
 cd ..
 dotnet test
@@ -248,6 +218,13 @@ cd frontend
 npm install
 npm ci
 npm run dev
+
+voor https:
+powershell commandos:
+winget install FiloSottile.mkcert
+mkcert -install
+cd /users/gebruiker/coderen/wpfw-backend-frontend/frontend
+mkcert localhost 127.0.0.1 ::1
 
 
 

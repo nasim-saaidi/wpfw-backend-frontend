@@ -1,5 +1,7 @@
 import { apiRequest } from "./client.js";
 
+
+
 export function getBlogs(signal) {
     return apiRequest("/blogs", { signal });
 };

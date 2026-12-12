@@ -1,3 +1,7 @@
 bin/
 obj/
 *.pem
+.env
+docs/project_structure.txt
+.env.*
+!.env.example

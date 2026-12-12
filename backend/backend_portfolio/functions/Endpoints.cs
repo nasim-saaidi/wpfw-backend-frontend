@@ -17,6 +17,7 @@ using Models.user;
 using functions.UserManager.LoginUser;
 using functions.UserManager.LogoutUser;
 using functions.UserManager.Me;
+using functions.UserManager.Security;
 
 
 namespace functions.Endpoint;
@@ -45,6 +46,7 @@ public static class Endpoints
         UserManagerGroup.MapLoginUserEndpoint();
         UserManagerGroup.MapLogoutUserEndpoint();
         UserManagerGroup.MapGetUserEndpoint();
+        UserManagerGroup.MapSecurityEndpoint();
         return endpoints;
     }
 }

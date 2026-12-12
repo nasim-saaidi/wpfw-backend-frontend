@@ -3,18 +3,24 @@ import { defineConfig } from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
 
+
+const keyFile = './localhost+2-key.pem'
+const certFile = './localhost+2.pem'
+const hasCert = fs.existsSync(keyFile) && fs.existsSync(certFile)
+
 // https://vite.dev/config/
 export default defineConfig({
+  
   devtools: {
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',
   },
-   plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss()],
   server: {
-        https: {
-      key: fs.readFileSync('./localhost+2-key.pem'),
-      cert: fs.readFileSync('./localhost+2.pem'),
-    },
+
+    https: hasCert
+      ? { key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) }
+      : undefined,
     proxy: {
       '/api': {
         target: 'http://localhost:1200',

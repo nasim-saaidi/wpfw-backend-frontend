@@ -12,9 +12,9 @@ public static class GetUserHandler
         ClaimsPrincipal user
     )
     {
-       return TypedResults.Ok(new GetUserResponse(
-    user.Identity?.Name,
-    user.FindAll(ClaimTypes.Role).Select(c => c.Value).ToArray()));
+        return TypedResults.Ok(new GetUserResponse(
+     user.Identity?.Name,
+     user.FindAll(ClaimTypes.Role).Select(c => c.Value).ToArray()));
 
     }
 }
