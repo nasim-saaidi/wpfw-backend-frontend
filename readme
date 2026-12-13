@@ -268,7 +268,64 @@ relevante cookie-csrf instelling voor latere deployments:
 deze instellingen zijn al toegepast bij mijn project
 
 
+OPDRACHT 6:
+
+start de frontend, backend en api met deze commando:
+docker compose up -d --build
+
+het  bouwt de React-productieapplicatie en de ASP.NET Core-backend 
+en start vervolgens de drie services: frontend, backend en PostgreSQL
+
+De React-frontend is bereikbaar via:
+
+http://localhost:3000
 
 
 Azure CI/CD-publicatie wordt uitgevoerd via GitHub Actions. 
 
+Database en migraties:
+
+Database-inrichting:
+
+Dit project gebruikt PostgreSQL als database. Lokaal draait het in een Docker-container op basis van de officiële PostgreSQL-image. 
+Docker Compose gebruikt een benoemd volume om de databasegegevens te bewaren. Hierdoor worden gegevens behouden wanneer containers worden vervangen.
+
+In de Azure-omgeving wordt  **Azure Database for PostgreSQL Flexible Server** gebruikt. De database heet `PortfolioDb`.
+
+De ASP.NET Core-backend maakt verbinding met de database via de connectionstring `ConnectionStrings__DefaultConnection`. 
+In Azure wordt deze connectionstring veilig opgeslagen als een Container Apps-secret en doorgegeven aan de API-container. 
+Voor de GitHub Actions-workflow wordt de connectionstring opgeslagen in het GitHub Secret `DB_CONNECTION`.
+
+Gevoelige gegevens staan niet in de repository.
+
+EF Core-migraties:
+
+Entity Framework Core wordt gebruikt om wijzigingen in de database te beheren.
+
+Bij lokale ontwikkeling kunnen nieuwe migraties worden aangemaakt met de commando:
+
+dotnet ef migrations add NaamVanMigratie --project backend/backend_portfolio/backend_portfolio.csproj
+
+
+ze kunnen toegepast worden met:
+
+dotnet ef database update --project backend/backend_portfolio/backend_portfolio.csproj
+
+
+Bij een Azure-publicatie maakt GitHub Actions een EF Core-migration bundle. 
+Deze bundle wordt vóór de deployment uitgevoerd en past eventuele nieuwe migraties toe op de Azure PostgreSQL-database.
+
+De workflow gebruikt hiervoor de connectionstring uit het GitHub Secret `DB_CONNECTION`. 
+Wanneer alle migraties al zijn toegepast, geeft EF Core aan dat de database up-to-date is.
+
+Om tijdelijke verbindingsproblemen met Azure PostgreSQL op te vangen, 
+probeert de workflow de migraties maximaal vijf keer uit te voeren, 
+met een wachttijd van vijftien seconden tussen de pogingen.
+
+Gegevensbehoud bij publicaties:
+
+Bij een nieuwe publicatie worden de frontend- en backendcontainers bijgewerkt. 
+De Azure PostgreSQL-database blijft apart beheerd en wordt niet vervangen door de deployment van nieuwe applicatie-images.
+
+Daardoor blijven bestaande projecten, blogberichten en gebruikersgegevens behouden na een nieuwe publicatie. 
+Nieuwe databasewijzigingen worden gecontroleerd en toegepast via EF Core-migraties.

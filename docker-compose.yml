@@ -25,6 +25,7 @@ services:
       database:
         condition: service_healthy
 
+  
   frontend:
     build: ./frontend
     restart: unless-stopped
@@ -34,6 +35,7 @@ services:
       - "3000:80"
     depends_on:
       - backend
+
 
 volumes:
   postgres_data:

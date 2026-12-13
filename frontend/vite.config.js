@@ -4,8 +4,8 @@ import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
 
 
-const keyFile = './localhost+2-key.pem'
-const certFile = './localhost+2.pem'
+const keyFile = './localhost-key.pem'
+const certFile = './localhost.pem'
 const hasCert = fs.existsSync(keyFile) && fs.existsSync(certFile)
 
 // https://vite.dev/config/
