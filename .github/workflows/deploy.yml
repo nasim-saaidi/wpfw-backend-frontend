@@ -114,21 +114,20 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Azure CLI bijwerken
-        run: |
-          az version
-          az upgrade --yes
+      
       - name: Tijdelijke toegang voor deze runner
         run: |
           set -euo pipefail
           RUNNER_IP=$(curl -4fsS https://api.ipify.org)
-          az postgres flexible-server firewall-rule create \
-          --resource-group "$RESOURCE_GROUP" \
-          --server-name "$PG_SERVER" \
-          --name "$FIREWALL_RULE" \
-          --start-ip-address "$RUNNER_IP" \
-          --end-ip-address "$RUNNER_IP" \
-          --output none
+          SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+          FIREWALL_URL="https://management.azure.com/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.DBforPostgreSQL/flexibleServers/$PG_SERVER/firewallRules/$FIREWALL_RULE?api-version=2025-08-01"
+
+          az rest \
+            --method put \
+            --url "$FIREWALL_URL" \
+            --headers "Content-Type=application/json" \
+            --body "{\"properties\":{\"startIpAddress\":\"$RUNNER_IP\",\"endIpAddress\":\"$RUNNER_IP\"}}"
+
 
       - name: EF Core-migraties uitvoeren
         run: |
@@ -157,14 +156,18 @@ jobs:
           done
 
           echo "Migraties succesvol uitgevoerd."
+      
       - name: Tijdelijke toegang opruimen
         if: always()
         run: |
-          az postgres flexible-server firewall-rule delete \
-          --resource-group "$RESOURCE_GROUP" \
-          --server-name "$PG_SERVER" \
-          --name "$FIREWALL_RULE" \
-          --yes --output none
+          SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+          FIREWALL_URL="https://management.azure.com/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.DBforPostgreSQL/flexibleServers/$PG_SERVER/firewallRules/$FIREWALL_RULE?api-version=2025-08-01"
+
+          az rest \
+            --method delete \
+            --url "$FIREWALL_URL" \
+            || echo "Waarschuwing: tijdelijke firewallregel kon niet worden verwijderd."
+
 
       - name: Nieuwe API-versie
         run: |
