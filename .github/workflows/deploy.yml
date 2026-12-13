@@ -118,7 +118,14 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
+      - name: Azure-context controleren
+        run: |
+          az account show --query "{Subscription:id,Tenant:tenantId}" --output table
+          az containerapp show \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$API_APP" \
+            --query "{Name:name,ResourceGroup:resourceGroup}" \
+            --output table
       - name: Nieuwe versies in Azure
         run: |
           az extension add --name containerapp --upgrade
