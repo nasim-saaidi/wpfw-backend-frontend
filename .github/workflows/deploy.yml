@@ -1,22 +1,27 @@
+
 name: WPFW CI en CD
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: wpfw-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
+  API_PROJECT: backend/backend_portfolio/backend_portfolio.csproj
+  TEST_PROJECT: backend/backend_portfolio.Tests/backend_portfolio.Tests.csproj
+  DB_CONTEXT: PortDB
   ACR_LOGIN_SERVER: ${{ vars.ACR_NAME }}.azurecr.io
-  RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
-  API_APP: ${{ vars.API_APP }}
-  WEB_APP: ${{ vars.WEB_APP }}
 
 jobs:
-  # 1. Controle: backendtests en React-build (draait bij push, pull request en handmatig)
   verify:
     runs-on: ubuntu-latest
     services:
@@ -35,116 +40,141 @@ jobs:
       ConnectionStrings__TestConnection: Host=localhost;Port=5432;Database=PortDB_Test;Username=postgres;Password=ci-wachtwoord
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-
-      - name: Backendtests
-        run: dotnet test backend/backend_portfolio.slnx -c Release
-
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-
+      - name: Bestaande xUnit-tests
+        run: dotnet test "$TEST_PROJECT" -c Release
       - name: React-build
         working-directory: frontend
         run: |
           npm ci
           npm run build
 
-  # 2. Publiceren: twee images bouwen en naar Azure Container Registry sturen
   publish:
     needs: verify
-    if: github.ref == 'refs/heads/main' && vars.AZURE_DEPLOY_ENABLED == 'true'
+    if: vars.AZURE_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    environment: azure
     permissions:
-      id-token: write
       contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
-
       - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Aanmelden bij ACR
+        env:
+          ACR_NAME: ${{ vars.ACR_NAME }}
+        run: az acr login --name "$ACR_NAME"
+      - uses: docker/setup-buildx-action@v4
+      - name: API-image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.ACR_LOGIN_SERVER }}/wpfw-backend:${{ github.sha }}
+      - name: React-image
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.ACR_LOGIN_SERVER }}/wpfw-frontend:${{ github.sha }}
 
-      - name: Inloggen bij de registry
-        run: az acr login --name "${{ vars.ACR_NAME }}"
-
-      - name: API-image bouwen en pushen
-        run: |
-          docker build -t "$ACR_LOGIN_SERVER/wpfw-backend:$GITHUB_SHA" ./backend
-          docker push "$ACR_LOGIN_SERVER/wpfw-backend:$GITHUB_SHA"
-
-      - name: Frontend-image bouwen en pushen
-        run: |
-          docker build -t "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA" ./frontend
-          docker push "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA"
-
-  # 3. Deployen: eerst de database-migraties, dan de nieuwe images in Azure
   deploy:
     needs: publish
-    if: github.ref == 'refs/heads/main' && vars.AZURE_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
+    environment: azure
     permissions:
-      id-token: write
       contents: read
+      id-token: write
+    env:
+      RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+      PG_SERVER: ${{ vars.PG_SERVER }}
+      API_APP: ${{ vars.API_APP }}
+      WEB_APP: ${{ vars.WEB_APP }}
+      ConnectionStrings__DefaultConnection: ${{ secrets.DB_CONNECTION }}
+      DB_CONNECTION: ${{ secrets.DB_CONNECTION }}
+      FIREWALL_RULE: gh-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-
-      - name: Migratiebundle maken
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Tijdelijke toegang voor deze runner
         run: |
-          dotnet restore backend/backend_portfolio/backend_portfolio.csproj
+          set -euo pipefail
+          RUNNER_IP=$(curl -4fsS https://api.ipify.org)
+          az postgres flexible-server firewall-rule create \
+            --resource-group "$RESOURCE_GROUP" --name "$PG_SERVER" \
+            --rule-name "$FIREWALL_RULE" \
+            --start-ip-address "$RUNNER_IP" --end-ip-address "$RUNNER_IP" \
+            --output none
+      - name: EF Core-migraties uitvoeren
+        run: |
+          set -euo pipefail
+          dotnet restore "$API_PROJECT"
           dotnet tool install --global dotnet-ef --version "10.*"
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          mkdir -p out
           dotnet ef migrations bundle \
-            --project backend/backend_portfolio/backend_portfolio.csproj \
-            --context PortDB \
-            --self-contained --target-runtime linux-x64 \
-            --output out/efbundle
+            --project "$API_PROJECT" --startup-project "$API_PROJECT" \
+            --context "$DB_CONTEXT" --configuration Release \
+            --self-contained --target-runtime linux-x64 --output out/efbundle
+          cp "$(dirname "$API_PROJECT")/appsettings.json" out/appsettings.json
 
-      - name: Migraties toepassen
-        env:
-          DB_CONNECTION: ${{ secrets.DB_CONNECTION }}
-        run: |
           max_attempts=5
           attempt=1
 
-          until ./out/efbundle --connection "$DB_CONNECTION"; do
+          until (cd out && ./efbundle --connection "$DB_CONNECTION"); do
             if [ "$attempt" -ge "$max_attempts" ]; then
               echo "Migraties mislukt na $max_attempts pogingen."
               exit 1
             fi
-
             echo "Migratiepoging $attempt mislukt. Opnieuw proberen over 15 seconden..."
             sleep 15
             attempt=$((attempt + 1))
           done
 
           echo "Migraties succesvol uitgevoerd."
-
-      - uses: azure/login@v3
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Azure-context controleren
+      - name: Tijdelijke toegang opruimen
+        if: always()
         run: |
-          az account show --query "{Subscription:id,Tenant:tenantId}" --output table
-          az containerapp show \
-            --resource-group "$RESOURCE_GROUP" \
-            --name "$API_APP" \
-            --query "{Name:name,ResourceGroup:resourceGroup}" \
-            --output table
-      - name: Nieuwe versies in Azure
+          az postgres flexible-server firewall-rule delete \
+            --resource-group "$RESOURCE_GROUP" --name "$PG_SERVER" \
+            --rule-name "$FIREWALL_RULE" --yes --output none
+      - name: Nieuwe API-versie
         run: |
           az extension add --name containerapp --upgrade
+          az containerapp ingress enable -g "$RESOURCE_GROUP" -n "$API_APP" \
+            --type internal --target-port 8080 --transport auto --output none
           az containerapp update -g "$RESOURCE_GROUP" -n "$API_APP" \
-            --image "$ACR_LOGIN_SERVER/wpfw-backend:$GITHUB_SHA"
+            --image "$ACR_LOGIN_SERVER/wpfw-backend:$GITHUB_SHA" --output none
+      - name: Nieuwe frontend-versie
+        run: |
+          set -euo pipefail
+          API_HOST=$(az containerapp show -g "$RESOURCE_GROUP" -n "$API_APP" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          az containerapp ingress enable -g "$RESOURCE_GROUP" -n "$WEB_APP" \
+            --type external --target-port 80 --transport auto --output none
           az containerapp update -g "$RESOURCE_GROUP" -n "$WEB_APP" \
-            --image "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA"
+            --image "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA" \
+            --set-env-vars "BACKEND_URL=https://$API_HOST" --output none
+      - name: URL in de workflow tonen
+        run: |
+          WEB_HOST=$(az containerapp show -g "$RESOURCE_GROUP" -n "$WEB_APP" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          printf 'Website: https://%s\n' "$WEB_HOST" >> "$GITHUB_STEP_SUMMARY"
