@@ -34,7 +34,7 @@ function Layout() {
 
 
                 <Link to="/" className="text-2xl font-black tracking-tight text-white">
-                  Portfolio<span className="text-green-400">Home</span>
+                  Portfolio<span className="text-green-400">haha</span>
                 </Link>
 
 
