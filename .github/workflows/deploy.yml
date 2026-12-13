@@ -98,12 +98,14 @@ jobs:
       id-token: write
     env:
       RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
-      PG_SERVER: ${{ vars.PG_SERVER }}
       API_APP: ${{ vars.API_APP }}
       WEB_APP: ${{ vars.WEB_APP }}
       ConnectionStrings__DefaultConnection: ${{ secrets.DB_CONNECTION }}
       DB_CONNECTION: ${{ secrets.DB_CONNECTION }}
       FIREWALL_RULE: gh-${{ github.run_id }}-${{ github.run_attempt }}
+      PG_SERVER: ${{ vars.PG_SERVER }}
+      API_PROJECT: backend/backend_portfolio/backend_portfolio.csproj
+      DB_CONTEXT: PortDB
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -164,26 +166,14 @@ jobs:
             --name "$FIREWALL_RULE" \
             --yes \
             || echo "Waarschuwing: tijdelijke firewallregel kon niet worden verwijderd."
-            
+
       - name: Nieuwe API-versie
         run: |
           az extension add --name containerapp --upgrade
-          az containerapp ingress enable -g "$RESOURCE_GROUP" -n "$API_APP" \
-            --type internal --target-port 8080 --transport auto --output none
           az containerapp update -g "$RESOURCE_GROUP" -n "$API_APP" \
-            --image "$ACR_LOGIN_SERVER/wpfw-backend:$GITHUB_SHA" --output none
+            --image "$ACR_LOGIN_SERVER/wpfw-backend:$GITHUB_SHA"
       - name: Nieuwe frontend-versie
         run: |
-          set -euo pipefail
-          API_HOST=$(az containerapp show -g "$RESOURCE_GROUP" -n "$API_APP" \
-            --query properties.configuration.ingress.fqdn -o tsv)
-          az containerapp ingress enable -g "$RESOURCE_GROUP" -n "$WEB_APP" \
-            --type external --target-port 80 --transport auto --output none
           az containerapp update -g "$RESOURCE_GROUP" -n "$WEB_APP" \
-            --image "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA" \
-            --set-env-vars "BACKEND_URL=https://$API_HOST" --output none
-      - name: URL in de workflow tonen
-        run: |
-          WEB_HOST=$(az containerapp show -g "$RESOURCE_GROUP" -n "$WEB_APP" \
-            --query properties.configuration.ingress.fqdn -o tsv)
-          printf 'Website: https://%s\n' "$WEB_HOST" >> "$GITHUB_STEP_SUMMARY"
+            --image "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA"
+      
