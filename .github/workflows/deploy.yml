@@ -111,7 +111,22 @@ jobs:
       - name: Migraties toepassen
         env:
           DB_CONNECTION: ${{ secrets.DB_CONNECTION }}
-        run: ./out/efbundle --connection "$DB_CONNECTION"
+        run: |
+          max_attempts=5
+          attempt=1
+
+          until ./out/efbundle --connection "$DB_CONNECTION"; do
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "Migraties mislukt na $max_attempts pogingen."
+              exit 1
+            fi
+
+            echo "Migratiepoging $attempt mislukt. Opnieuw proberen over 15 seconden..."
+            sleep 15
+            attempt=$((attempt + 1))
+          done
+
+          echo "Migraties succesvol uitgevoerd."
 
       - uses: azure/login@v3
         with:
