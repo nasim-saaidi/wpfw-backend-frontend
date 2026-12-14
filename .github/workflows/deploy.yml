@@ -56,6 +56,8 @@ jobs:
 
   publish:
     needs: verify
+    outputs:
+      api_digest: ${{ steps.api-image.outputs.digest }}
     if: vars.AZURE_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment: azure
@@ -75,6 +77,7 @@ jobs:
         run: az acr login --name "$ACR_NAME"
       - uses: docker/setup-buildx-action@v4
       - name: API-image
+        id: api-image
         uses: docker/build-push-action@v7
         with:
           context: backend
@@ -171,7 +174,7 @@ jobs:
         run: |
           az extension add --name containerapp --upgrade
           az containerapp update -g "$RESOURCE_GROUP" -n "$API_APP" \
-            --image "$ACR_LOGIN_SERVER/wpfw-backend:$GITHUB_SHA"
+            --image "$ACR_LOGIN_SERVER/wpfw-backend@${{ needs.publish.outputs.api_digest }}"
       - name: Nieuwe frontend-versie
         run: |
           az containerapp update -g "$RESOURCE_GROUP" -n "$WEB_APP" \
