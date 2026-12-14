@@ -52,7 +52,6 @@ jobs:
         run: |
           npm ci
           npm run build
-
   # 2. Publiceren: twee images bouwen en naar Azure Container Registry sturen
   publish:
     needs: verify
@@ -77,12 +76,10 @@ jobs:
         run: |
           docker build -t "$ACR_LOGIN_SERVER/wpfw-backend:$GITHUB_SHA" ./backend
           docker push "$ACR_LOGIN_SERVER/wpfw-backend:$GITHUB_SHA"
-
       - name: Frontend-image bouwen en pushen
         run: |
           docker build -t "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA" ./frontend
           docker push "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA"
-
   # 3. Deployen: eerst de database-migraties, dan de nieuwe images in Azure
   deploy:
     needs: publish
@@ -107,12 +104,22 @@ jobs:
             --context PortDB \
             --self-contained --target-runtime linux-x64 \
             --output out/efbundle
-
       - name: Migraties toepassen
         env:
           DB_CONNECTION: ${{ secrets.DB_CONNECTION }}
-        run: ./out/efbundle --connection "$DB_CONNECTION"
-
+        run: |
+          max_attempts=5
+          attempt=1
+          until ./out/efbundle --connection "$DB_CONNECTION"; do
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "Migraties mislukt na $max_attempts pogingen."
+              exit 1
+            fi
+            echo "Migratiepoging $attempt mislukt. Opnieuw proberen over 15 seconden..."
+            sleep 15
+            attempt=$((attempt + 1))
+          done
+          echo "Migraties succesvol uitgevoerd."
       - uses: azure/login@v3
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
