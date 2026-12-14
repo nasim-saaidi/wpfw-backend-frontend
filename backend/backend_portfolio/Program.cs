@@ -153,6 +153,13 @@ if (app.Environment.IsDevelopment())
 app.MapAllEndpoints();
 
 
+app.MapGet("/health", () => Results.Ok("API is running"));
+
+app.MapGet("/routes", (IEnumerable<EndpointDataSource> sources) =>
+    sources.SelectMany(s => s.Endpoints)
+        .Select(e => e.DisplayName)
+);
+
 app.Run();
 
 
