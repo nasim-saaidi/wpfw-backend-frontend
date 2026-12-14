@@ -47,6 +47,7 @@ public static class Endpoints
         UserManagerGroup.MapLogoutUserEndpoint();
         UserManagerGroup.MapGetUserEndpoint();
         UserManagerGroup.MapSecurityEndpoint();
+        
         return endpoints;
     }
 }
