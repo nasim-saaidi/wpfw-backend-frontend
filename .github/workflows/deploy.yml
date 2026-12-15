@@ -57,25 +57,6 @@ jobs:
           npm ci
           npm run build
 
-  # 2. Controle deployment-instellingen
-  debug-deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Controleer deployment-instellingen
-        env:
-          DEPLOY_ENABLED: ${{ vars.AZURE_DEPLOY_ENABLED }}
-          CURRENT_BRANCH: ${{ github.ref }}
-        run: |
-          echo "Branch: $CURRENT_BRANCH"
-          echo "Deploy enabled: '$DEPLOY_ENABLED'"
-
-          if [ "$DEPLOY_ENABLED" = "true" ]; then
-            echo "Deployment flag is correct."
-          else
-            echo "Deployment flag is NOT correct."
-            exit 1
-          fi
-
   # 3. Images bouwen en publiceren naar Azure Container Registry
   publish:
     needs: verify
