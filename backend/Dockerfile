@@ -1,6 +1,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-ARG API_PROJECT=backend/MovieLab.Api.csproj
+ARG API_PROJECT=backend/backend_portfolio.dll
 COPY . .
 RUN dotnet restore "$API_PROJECT"
 RUN dotnet publish "$API_PROJECT" -c Release -o /out --no-restore /p:UseAppHost=false
