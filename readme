@@ -107,16 +107,9 @@ dotnet test
 
 
 
-
-
-
-//na rol wijziging forced loguit?
-
-
-
     coverage:
 
-vooer het testen van mijn api heb ik gekozen voor integratietests met xUnit.
+voor het testen van mijn api heb ik gekozen voor integratietests met xUnit.
 Mijn tests controleren of de verschillende onderdelen van de applicatie (create/get/login/register/update/delete/me) goed samenwerken.
 Voor deze tests heb ik een aparte database gebruikt. De tests sturen http verzoeken naar de APi.
 Hierdoor test ik niet alleen de aparte methodes, maar ook de samenwerking tussen bijv. identity, endpoints, dto's en de database.
@@ -222,8 +215,8 @@ voor https:
 powershell commandos:
 winget install FiloSottile.mkcert
 mkcert -install
-cd /users/gebruiker/coderen/wpfw-backend-frontend/frontend
-mkcert localhost 127.0.0.1 ::1
+cd naar het project frontend
+mkcert -cert-file localhost.pem -key-file localhost-key.pem localhost 127.0.0.1 ::1
 
 
 de backend start met dotnet run, als alle commando's 
@@ -268,6 +261,8 @@ deze instellingen zijn al toegepast bij mijn project
 
 OPDRACHT 6:
 
+maak een env file aan, zet daar de wachtwoord van de database in
+
 start de frontend, backend en api met deze commando:
 docker compose up -d --build
 
@@ -276,7 +271,7 @@ en start vervolgens de drie services: frontend, backend en PostgreSQL
 
 De React-frontend is bereikbaar via:
 
-http://localhost:3000
+http://127.0.0.2:3000/
 
 
 Azure CI/CD-publicatie wordt uitgevoerd via GitHub Actions. 
