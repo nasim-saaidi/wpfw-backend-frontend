@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { useNavigate } from "react-router";
+
 import * as authApi from "../api/auth.js";
 
 const AuthContext = createContext(null);
@@ -8,6 +10,8 @@ export const useAuth = () => useContext(AuthContext);
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [authStatus, setAuthStatus] = useState("loading");
+    const navigate = useNavigate();
+
 
     async function refreshUser() {
         try {
@@ -34,6 +38,7 @@ export function AuthProvider({ children }) {
     }
 
     async function logout() {
+        navigate("/")
         await authApi.logout();
         setUser(null)
     }
