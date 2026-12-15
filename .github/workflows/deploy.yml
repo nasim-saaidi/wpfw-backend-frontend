@@ -20,7 +20,7 @@ env:
   DB_CONTEXT: PortDB
 
 jobs:
-  # 1. Controle: backendtests en React-build
+  # Controle backendtests en React-build
   verify:
     runs-on: ubuntu-latest
     services:
@@ -57,7 +57,7 @@ jobs:
           npm ci
           npm run build
 
-  # 3. Images bouwen en publiceren naar Azure Container Registry
+  # Images bouwen en publiceren naar Azure Container Registry
   publish:
     needs: verify
     if: github.ref == 'refs/heads/main' && vars.AZURE_DEPLOY_ENABLED == 'true'
@@ -87,7 +87,7 @@ jobs:
           docker build -t "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA" ./frontend
           docker push "$ACR_LOGIN_SERVER/wpfw-frontend:$GITHUB_SHA"
 
-  # 4. Tijdelijke database-toegang, migraties en deployment
+  # inloggen, migraties toepassen en azure container app updaten
   deploy:
     needs: publish
     if: github.ref == 'refs/heads/main' && vars.AZURE_DEPLOY_ENABLED == 'true'
