@@ -1,12 +1,12 @@
 FROM node:22-alpine AS build
 WORKDIR /app
-COPY frontend/package*.json ./
+COPY package*.json ./
 RUN npm ci
-COPY frontend/ ./
+COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:stable-alpine AS final
+FROM nginx:alpine
+ENV NGINX_ENVSUBST_FILTER=^BACKEND_URL$
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY frontend/nginx/default.conf.template /etc/nginx/templates/default.conf.template
-ENV API_ORIGIN=http://api:8080
-EXPOSE 8080
+COPY default.conf.template /etc/nginx/templates/default.conf.template
+EXPOSE 80 
