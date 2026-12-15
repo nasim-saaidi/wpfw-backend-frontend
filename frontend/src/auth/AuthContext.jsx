@@ -38,9 +38,9 @@ export function AuthProvider({ children }) {
         setUser(null)
     }
 
-      const canEdit = user?.roles.some(role => ["Editor", "Admin"].includes(role)) ?? false;
+    const canEdit = user?.roles.some(role => ["Editor", "Admin"].includes(role)) ?? false;
     
-      return<AuthContext.Provider value={{user, authStatus, canEdit, login, logout, refreshUser}}>
-        {children}
-      </AuthContext.Provider>
+    return<AuthContext.Provider value={{user, authStatus, canEdit, login, logout, refreshUser}}>
+    {children}
+    </AuthContext.Provider>
 }

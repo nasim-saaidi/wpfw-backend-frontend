@@ -29,6 +29,7 @@ export async function apiRequest(path, { body, ...options } = {}) {
     if (body !== undefined) {
         request.body = JSON.stringify(body);
     }
+    
     const result = await fetch(`/api${path}`, request);
 
     if (!result.ok) {

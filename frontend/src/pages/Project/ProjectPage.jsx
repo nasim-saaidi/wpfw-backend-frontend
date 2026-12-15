@@ -23,6 +23,8 @@ export default function ProjectPage() {
             setStatus(error.status === 404 ? "notfound" : "error");
             }
         });
+
+        
         return () => {
             controller.abort();
         };

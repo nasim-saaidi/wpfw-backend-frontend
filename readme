@@ -226,8 +226,6 @@ cd /users/gebruiker/coderen/wpfw-backend-frontend/frontend
 mkcert localhost 127.0.0.1 ::1
 
 
-
-
 de backend start met dotnet run, als alle commando's 
 uit vorige opdracht uitgevoerd zijn, heb je 2 databases(1 normaal en 1 test)
 en alle benodigde gebruikers

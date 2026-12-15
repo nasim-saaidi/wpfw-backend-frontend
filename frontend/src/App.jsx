@@ -31,16 +31,9 @@ function Layout() {
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-white/10 bg-slate-950/40">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6">
-
-
                 <Link to="/" className="text-2xl font-black tracking-tight text-white">
                   Portfolio<span className="text-green-400">Home</span>
                 </Link>
-
-
-          
-
-          
           <nav aria-label="Hoofdnavigatie" className="flex flex-wrap items-center gap-3">
             <Link to="/projects" className={navLink}>Projecten</Link>
             <Link to="/blogs" className={navLink}>Blogs</Link>
