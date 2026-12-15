@@ -269,6 +269,24 @@ docker compose up -d --build
 het  bouwt de React-productieapplicatie en de ASP.NET Core-backend 
 en start vervolgens de drie services: frontend, backend en PostgreSQL
 
+maak een nieuwe server aan met deze instellingen
+
+general-tab:
+
+name: docker portDB
+
+connections-tab
+
+host name: 127.0.0.2
+port: 5433
+maintenance database: PortDB
+username: postgres
+password: vul in
+
+doe daarna deze command:
+
+dotnet ef database update --connection "Host=127.0.0.2;Port=5433;Database=PortDB;Username=postgres;Password=JOUW_WACHTWOORD"
+
 De React-frontend is bereikbaar via:
 
 http://127.0.0.2:3000/
