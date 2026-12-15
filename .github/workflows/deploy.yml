@@ -174,9 +174,22 @@ jobs:
 
           chmod +x out/efbundle
 
-          ./out/efbundle --connection "$DB_CONNECTION"
+          max_attempts=5
+          attempt=1
+
+          until ./out/efbundle --connection "$DB_CONNECTION"; do
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "Migraties mislukt na $max_attempts pogingen."
+              exit 1
+            fi
+
+            echo "Migratiepoging $attempt mislukt. Opnieuw proberen over 15 seconden..."
+            sleep 15
+            attempt=$((attempt + 1))
+          done
 
           echo "Migraties succesvol uitgevoerd."
+
 
       # Firewallregel altijd opruimen, ook als de migratie mislukt
       - name: Tijdelijke toegang opruimen
