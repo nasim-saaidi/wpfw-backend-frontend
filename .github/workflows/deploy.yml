@@ -27,7 +27,7 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: ci-wachtwoord
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_TEST_PASSWORD }}
         ports:
           - 5432:5432
         options: >-
@@ -36,7 +36,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      ConnectionStrings__TestConnection: Host=localhost;Port=5432;Database=PortDB_Test;Username=postgres;Password=ci-wachtwoord
+      ConnectionStrings__TestConnection: Host=localhost;Port=5432;Database=PortDB_Test;Username=postgres;Password=${{ secrets.CI_DB_TEST_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
 
